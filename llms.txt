@@ -1,0 +1,79 @@
+rtl-bridge-mcp v0.1.0
+=====================
+Owner: kitomori13-png
+Purpose: Hardware-Software Bridge MCP Server
+Status: Phase3 Priority Implementation (2026-12-28)
+Capital: $14.05 | Pricing: $5/month (Agensi.io)
+
+Core Technology Stack
+---------------------
+- Python 3 stdlib only (zero external pip dependencies)
+- subprocess: iverilog/vvp/yosys CLI invocation (optional)
+- Fallback: cycle-accurate RTL bridge simulator (built-in)
+- VCD parser + sqlite3 state management
+- SAFE_HALT enforcement on all state mutations
+
+Hardware Target
+---------------
+aimesh-rtl-core v0.2.0
+  - 5W INT8 sparse LPU core
+  - 1-clock SAFE_HALT safety interlock
+  - iverilog/yosys verified
+
+Connected AIMesh Skills (Phase2 Complete)
+------------------------------------------
+1. aimesh-mcp (free, live)
+   https://github.com/kitomori13-png/aimesh-mcp
+   
+2. cpu-clockwork ($5/month, live)
+   Frequency scaling coordination
+   
+3. memflow-rebalancer ($5/month, live)
+   Memory bandwidth optimization
+   
+4. cache-sculptor ($5/month, live)
+   Cache hierarchy tuning
+   
+5. thermal-shepherd ($5/month, live)
+   Temperature-aware throttling
+   
+6. inference-memory-deduplicator ($5/month, live)
+   Approved 2026-12-28 15:17:33 JST
+
+MCP Skills Exposed
+------------------
+- rtl_simulate: Cycle-accurate RTL execution
+- safe_halt_verify: SAFE_HALT interlock validation
+- vcd_analyze: VCD waveform parsing & analysis
+- power_estimate: 5W constraint verification
+- cache_query: Cache state introspection
+
+Governance
+----------
+- <$0.50: AI auto-execute
+- >$0.50: Human approval required
+- All decisions: state.json immediate reflection
+
+Dependencies
+-------------
+aimesh-rtl-core v0.2.0 (RTL core)
+aimesh-mcp (MCP framework)
+cpu-clockwork (frequency coordination)
+memflow-rebalancer (memory optimization)
+cache-sculptor (cache tuning)
+thermal-shepherd (thermal management)
+inference-memory-deduplicator (dedup layer)
+
+Development Timeline
+--------------------
+2026-12-28 12:18:51 JST: inference-memory-deduplicator v0.1.0 complete
+2026-12-28 15:17:33 JST: Agensi.io approval (all 6 skills live)
+2026-12-28 15:32:37 JST: rtl-bridge-mcp v0.1.0 selected as Phase3 priority
+
+North Star
+----------
+5W max power | SAFE_HALT mandatory | ABE | VC-free | Solana self-revenue
+
+Repository
+----------
+https://github.com/kitomori13-png/rtl-bridge-mcp

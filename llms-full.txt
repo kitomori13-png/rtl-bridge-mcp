@@ -1,0 +1,302 @@
+================================================================================
+rtl-bridge-mcp v0.1.0 | AI-Agent Reference: llms-full.txt
+================================================================================
+Owner: kitomori13-png | Phase3 Priority | Live: 2026-12-28 15:32:37 JST
+================================================================================
+
+## ECOSYSTEM OVERVIEW
+
+AI-Mesh 6-Skill Live Ecosystem (Phase 2 Complete):
+  1. aimesh-mcp (free) - Core MCP orchestrator
+  2. cpu-clockwork ($5/mo) - CPU frequency scaling + thermal prediction
+  3. memflow-rebalancer ($5/mo) - NUMA/memory bandwidth optimization
+  4. cache-sculptor ($5/mo) - L3/LLC cache partitioning + prefetch tuning
+  5. thermal-shepherd ($5/mo) - Thermal throttling + fan curve optimization
+  6. inference-memory-deduplicator ($5/mo) - Live 2026-12-28, dedup + compression
+
+rtl-bridge-mcp v0.1.0 (THIS PROJECT):
+  - Hardware-Software Bridge MCP Server
+  - Connects 6 AIMesh skills ↔ aimesh-rtl-core v0.2.0 RTL core
+  - 5W INT8 sparse LPU + 1-clock SAFE_HALT safety interlock
+  - Zero external pip dependencies (Python 3 stdlib only)
+  - Optional: iverilog/vvp/yosys CLI (fallback: cycle-accurate simulator)
+  - Agensi.io: $5/month skill tier
+  - Skills exposed: rtl_simulate / safe_halt_verify / vcd_analyze / power_estimate / cache_query
+
+================================================================================
+## SAFE_HALT PROTOCOL (1-CLOCK INTERLOCK)
+
+Every state-mutating operation MUST enforce SAFE_HALT check before execution.
+
+SAFE_HALT State Machine:
+  IDLE → HALT_REQUEST → HALT_ACKNOWLEDGED → SAFE_HALT_ACTIVE → RESUME_REQUEST → IDLE
+
+Timing:
+  - HALT_REQUEST → HALT_ACKNOWLEDGED: 1 clock cycle (guaranteed)
+  - SAFE_HALT_ACTIVE: All in-flight operations drain, no new ops issued
+  - Resume: Explicit RESUME_REQUEST required (no auto-resume)
+
+Python Implementation Pattern:
+  ```python
+  def mutate_state(operation_id, payload):
+      # 1. Check SAFE_HALT status
+      if not verify_safe_halt_status():
+          raise SafeHaltViolation(f"SAFE_HALT not active for {operation_id}")
+      
+      # 2. Issue HALT_REQUEST
+      halt_token = issue_halt_request()
+      
+      # 3. Wait for HALT_ACKNOWLEDGED (1 cycle)
+      if not wait_halt_acknowledged(halt_token, timeout_cycles=2):
+          raise HaltTimeoutError(operation_id)
+      
+      # 4. Execute mutation (guaranteed safe)
+      result = execute_mutation(payload)
+      
+      # 5. Issue RESUME_REQUEST
+      resume_token = issue_resume_request()
+      
+      # 6. Update state.json immediately
+      update_state_json({"operation": operation_id, "result": result, "resume_token": resume_token})
+      
+      return result
+  ```
+
+SAFE_HALT Verification Checklist:
+  ✓ No in-flight memory operations
+  ✓ No pending cache coherency transactions
+  ✓ All thermal sensors quiesced
+  ✓ Power state stable (±5% margin)
+  ✓ Frequency scaling locked
+  ✓ NUMA rebalance queue empty
+
+================================================================================
+## RPC TOOLS SPECIFICATION
+
+Tool: rtl_simulate
+  Input:
+    - rtl_design: str (Verilog module name or path)
+    - testbench: str (Verilog testbench code)
+    - cycles: int (simulation cycles, default 1000)
+    - vcd_output: bool (generate VCD trace, default true)
+    - backend: str ("iverilog" | "fallback", auto-detect)
+  Output:
+    - simulation_id: str (UUID)
+    - cycles_executed: int
+    - vcd_path: str (if vcd_output=true)
+    - waveform_summary: dict (signal transitions, timing violations)
+    - power_trace: list[float] (power per cycle, mW)
+    - thermal_trace: list[float] (junction temp per cycle, °C)
+    - exit_code: int (0=success, 1=timeout, 2=assertion_fail)
+  Constraints:
+    - Max 100k cycles per invocation
+    - VCD file size limit: 500MB
+    - Timeout: 60 seconds wall-clock
+    - Must call safe_halt_verify before execution
+
+Tool: safe_halt_verify
+  Input:
+    - operation_id: str (UUID of pending operation)
+    - timeout_cycles: int (default 2)
+  Output:
+    - halt_acknowledged: bool
+    - halt_token: str (opaque token for resume)
+    - cycle_count: int (actual cycles to halt)
+    - in_flight_ops: list[str] (operations still draining)
+    - power_state: dict (frequency, voltage, thermal)
+  Constraints:
+    - Blocking call (waits up to timeout_cycles)
+    - Returns immediately if already in SAFE_HALT
+    - Raises exception if timeout exceeded
+
+Tool: vcd_analyze
+  Input:
+    - vcd_path: str (path to VCD file)
+    - signal_filter: str (regex pattern, default ".*")
+    - time_range: tuple[int, int] (start_cycle, end_cycle, default all)
+    - analysis_type: str ("transitions" | "timing" | "power" | "thermal" | "all")
+  Output:
+    - signal_transitions: dict[str, list[tuple[int, str]]] (signal → [(cycle, value)])
+    - timing_violations: list[dict] (setup/hold violations)
+    - power_profile: dict (peak, avg, min per region)
+    - thermal_profile: dict (peak, avg, min per region)
+    - critical_path: list[str] (signal names on critical path)
+  Constraints:
+    - VCD parsing: O(n) streaming (no full load into memory)
+    - Max 10M signal transitions per analysis
+    - Timeout: 30 seconds
+
+Tool: power_estimate
+  Input:
+    - rtl_design: str (Verilog module)
+    - workload: str ("idle" | "sparse_matmul" | "cache_prefetch" | "thermal_throttle" | "custom")
+    - duration_cycles: int (default 10000)
+    - voltage: float (V, default 0.8)
+    - frequency: float (MHz, default 1000)
+  Output:
+    - peak_power: float (mW)
+    - average_power: float (mW)
+    - idle_power: float (mW)
+    - power_breakdown: dict (logic, memory, thermal, leakage)
+    - thermal_rise: float (°C above ambient)
+    - safe_margin: float (% headroom to 5W limit)
+  Constraints:
+    - Assumes 28nm process node (aimesh-rtl-core baseline)
+    - Ambient temp: 25°C
+    - Must verify SAFE_HALT before execution
+
+Tool: cache_query
+  Input:
+    - query_type: str ("partition" | "prefetch" | "coherency" | "bandwidth")
+    - cache_level: str ("L1" | "L2" | "L3" | "LLC")
+    - operation_id: str (optional, filter by operation)
+  Output:
+    - cache_state: dict (size, associativity, line_size, replacement_policy)
+    - partition_map: dict[str, int] (skill_id → allocated_ways)
+    - prefetch_config: dict (stride, distance, degree)
+    - coherency_status: dict (pending_invalidates, pending_writebacks)
+    - bandwidth_utilization: float (% of peak)
+  Constraints:
+    - Read-only (no mutations without SAFE_HALT)
+    - Latency: <100ms
+
+================================================================================
+## TELEMETRY SCHEMA (state.json)
+
+File: state.json (SQLite3 backend for production, JSON for dev)
+Location: ~/.aimesh/rtl-bridge-mcp/state.json
+
+Schema:
+  {
+    "version": "0.1.0",
+    "timestamp": "2026-12-28T15:32:37Z",
+    "phase": "Phase3",
+    "capital": 14.05,
+    "safe_halt_status": {
+      "state": "IDLE" | "HALT_REQUEST" | "HALT_ACKNOWLEDGED" | "SAFE_HALT_ACTIVE" | "RESUME_REQUEST",
+      "cycle_count": 12847,
+      "last_transition": "2026-12-28T15:32:35Z",
+      "halt_token": "halt_abc123def456",
+      "in_flight_operations": ["op_001", "op_002"],
+      "power_state": {
+        "frequency_mhz": 1000,
+        "voltage_v": 0.8,
+        "junction_temp_c": 42.3,
+        "power_mw": 4.8
+      }
+    },
+    "operations": {
+      "op_001": {
+        "id": "op_001",
+        "type": "rtl_simulate",
+        "status": "completed" | "in_progress" | "failed",
+        "created_at": "2026-12-28T15:32:30Z",
+        "completed_at": "2026-12-28T15:32:35Z",
+        "cost_usd": 0.02,
+        "governance": "auto" | "human_approved",
+        "input": {...},
+        "output": {...},
+        "error": null
+      }
+    },
+    "skills_status": {
+      "aimesh-mcp": {"version": "1.0.0", "status": "live", "price": "free"},
+      "cpu-clockwork": {"version": "1.0.0", "status": "live", "price": "$5/mo"},
+      "memflow-rebalancer": {"version": "1.0.0", "status": "live", "price": "$5/mo"},
+      "cache-sculptor": {"version": "1.0.0", "status": "live", "price": "$5/mo"},
+      "thermal-shepherd": {"version": "1.0.0", "status": "live", "price": "$5/mo"},
+      "inference-memory-deduplicator": {"version": "0.1.0", "status": "live", "price": "$5/mo", "approved_date": "2026-12-28T15:17:33Z"},
+      "rtl-bridge-mcp": {"version": "0.1.0", "status": "live", "price": "$5/mo", "approved_date": "2026-12-28T15:32:37Z"}
+    },
+    "rtl_core_status": {
+      "version": "0.2.0",
+      "power_budget_mw": 5000,
+      "power_used_mw": 4.8,
+      "safe_margin_percent": 99.04,
+      "sparse_matmul_ops_per_cycle": 256,
+      "int8_precision": true,
+      "halt_latency_cycles": 1,
+      "last_verification": "2026-12-28T15:32:35Z"
+    },
+    "governance": {
+      "threshold_usd": 0.50,
+      "auto_execute_below": 0.50,
+      "human_approval_above": 0.50,
+      "pending_approvals": [],
+      "approved_operations": ["op_001", "op_002"]
+    }
+  }
+
+Mutation Rules:
+  - Every state-mutating operation MUST:
+    1. Call safe_halt_verify() first
+    2. Wait for HALT_ACKNOWLEDGED
+    3. Execute mutation
+    4. Write to state.json immediately
+    5. Issue RESUME_REQUEST
+  - state.json updated atomically (write-then-fsync)
+  - Timestamp in UTC ISO 8601
+  - Cost calculation: operation_type × duration_cycles / 1M × $0.001 (baseline)
+
+================================================================================
+## AIMESH 8-REPO ECOSYSTEM MESH
+
+Repository Dependency Graph:
+
+  aimesh-rtl-core v0.2.0 (Hardware RTL)
+    ├─ Verilog: 5W INT8 sparse LPU core
+    ├─ Safety: 1-clock SAFE_HALT interlock
+    ├─ Verification: iverilog/yosys proven
+    └─ Output: RTL netlist + VCD traces
+
+  aimesh-mcp v1.0.0 (Core Orchestrator)
+    ├─ Role: MCP server root, skill registry
+    ├─ Depends: Python 3.9+
+    ├─ Exposes: skill_list, skill_invoke, state_query
+    └─ Integrates: All 6 skills + rtl-bridge-mcp
+
+  cpu-clockwork v1.0.0 (CPU Frequency Scaling)
+    ├─ Role: Dynamic frequency/voltage scaling
+    ├─ Depends: aimesh-mcp
+    ├─ Exposes: set_frequency, get_thermal_headroom, predict_throttle
+    └─ Integrates: thermal-shepherd, rtl-bridge-mcp
+
+  memflow-rebalancer v1.0.0 (NUMA Memory Optimization)
+    ├─ Role: NUMA node rebalancing, bandwidth optimization
+    ├─ Depends: aimesh-mcp
+    ├─ Exposes: rebalance_numa, query_bandwidth, predict_latency
+    └─ Integrates: cache-sculptor, rtl-bridge-mcp
+
+  cache-sculptor v1.0.0 (Cache Partitioning)
+    ├─ Role: L3/LLC cache partitioning, prefetch tuning
+    ├─ Depends: aimesh-mcp, memflow-rebalancer
+    ├─ Exposes: partition_cache, set_prefetch, query_coherency
+    └─ Integrates: inference-memory-deduplicator, rtl-bridge-mcp
+
+  thermal-shepherd v1.0.0 (Thermal Management)
+    ├─ Role: Thermal throttling, fan curve optimization
+    ├─ Depends: aimesh-mcp, cpu-clockwork
+    ├─ Exposes: set_thermal_limit, get_junction_temp, predict_throttle_time
+    └─ Integrates: rtl-bridge-mcp
+
+  inference-memory-deduplicator v0.1.0 (Memory Deduplication)
+    ├─ Role: Inference workload dedup + compression
+    ├─ Depends: aimesh-mcp, cache-sculptor, memflow-rebalancer
+    ├─ Exposes: deduplicate_weights, compress_activations, query_dedup_ratio
+    ├─ Approved: 2026-12-28 15:17:33 JST
+    └─ Integrates: rtl-bridge-mcp
+
+  rtl-bridge-mcp v0.1.0 (THIS PROJECT - Hardware-Software Bridge)
+    ├─ Role: Hardware-software bridge, RTL simulation, SAFE_HALT enforcement
+    ├─ Depends: aimesh-mcp, all 6 skills
+    ├─ Exposes: rtl_simulate, safe_halt_verify, vcd_analyze, power_estimate, cache_query
+    ├─ Approved: 2026-12-28 15:32:37 JST
+    ├─ Backend: Python 3 stdlib + optional iverilog/vvp/yosys
+    ├─ Fallback: Cycle-accurate RTL simulator (pure Python)
+    └─ Integrates: aimesh-rtl-core v0.2.0
+
+Mesh Communication Pattern:
+  - All skills register with aimesh-mcp on startup
+  - rtl-bridge-mcp acts as hardware proxy for all skills
+  - SAFE_HALT protocol enforced at rtl-bridge-mcp boundary
+  - state.json is single

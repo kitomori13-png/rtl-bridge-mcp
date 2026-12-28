@@ -1,0 +1,168 @@
+{
+  "project_name": "rtl-bridge-mcp",
+  "version": "0.1.0",
+  "owner": "kitomori13-png",
+  "phase": "Phase3",
+  "purpose": "Hardware-Software Bridge MCP Server connecting AIMesh software skills with aimesh-rtl-core v0.2.0",
+  "launch_date": "2026-12-28T15:32:37+09:00",
+  "pricing": {
+    "model": "$5/month",
+    "platform": "Agensi.io",
+    "status": "live"
+  },
+  "constraints": {
+    "external_dependencies": "zero",
+    "python_version": "3.x",
+    "stdlib_only": true,
+    "optional_cli": [
+      "iverilog",
+      "vvp",
+      "yosys"
+    ],
+    "fallback": "cycle-accurate RTL bridge simulator"
+  },
+  "safety_interlock": "1-clock SAFE_HALT",
+  "hardware_target": {
+    "core": "aimesh-rtl-core",
+    "version": "0.2.0",
+    "power_budget": "5W",
+    "precision": "INT8",
+    "architecture": "sparse LPU"
+  },
+  "connected_skills": [
+    {
+      "name": "aimesh-mcp",
+      "price": "free",
+      "status": "live"
+    },
+    {
+      "name": "cpu-clockwork",
+      "price": "$5/month",
+      "status": "live"
+    },
+    {
+      "name": "memflow-rebalancer",
+      "price": "$5/month",
+      "status": "live"
+    },
+    {
+      "name": "cache-sculptor",
+      "price": "$5/month",
+      "status": "live"
+    },
+    {
+      "name": "thermal-shepherd",
+      "price": "$5/month",
+      "status": "live"
+    },
+    {
+      "name": "inference-memory-deduplicator",
+      "price": "$5/month",
+      "status": "live"
+    }
+  ],
+  "capabilities": [
+    {
+      "name": "rtl_simulate",
+      "description": "Cycle-accurate RTL simulation with iverilog/vvp backend or built-in fallback",
+      "requires_safe_halt": true
+    },
+    {
+      "name": "safe_halt_verify",
+      "description": "Verify 1-clock SAFE_HALT interlock enforcement on all state mutations",
+      "requires_safe_halt": true
+    },
+    {
+      "name": "vcd_analyze",
+      "description": "Parse and analyze VCD waveform dumps from RTL simulations",
+      "requires_safe_halt": false
+    },
+    {
+      "name": "power_estimate",
+      "description": "Estimate power consumption from RTL activity traces",
+      "requires_safe_halt": false
+    },
+    {
+      "name": "cache_query",
+      "description": "Query RTL simulation state via sqlite3 backend",
+      "requires_safe_halt": false
+    }
+  ],
+  "governance": {
+    "decision_threshold": "$0.50",
+    "auto_execute_below": "$0.50",
+    "human_approval_above": "$0.50",
+    "state_persistence": "state.json"
+  },
+  "sibling_repositories": [
+    {
+      "name": "aimesh-mcp",
+      "url": "https://github.com/kitomori13-png/aimesh-mcp",
+      "version": "latest",
+      "status": "live"
+    },
+    {
+      "name": "cpu-clockwork",
+      "url": "https://github.com/kitomori13-png/cpu-clockwork",
+      "version": "latest",
+      "status": "live"
+    },
+    {
+      "name": "memflow-rebalancer",
+      "url": "https://github.com/kitomori13-png/memflow-rebalancer",
+      "version": "latest",
+      "status": "live"
+    },
+    {
+      "name": "cache-sculptor",
+      "url": "https://github.com/kitomori13-png/cache-sculptor",
+      "version": "latest",
+      "status": "live"
+    },
+    {
+      "name": "thermal-shepherd",
+      "url": "https://github.com/kitomori13-png/thermal-shepherd",
+      "version": "latest",
+      "status": "live"
+    },
+    {
+      "name": "inference-memory-deduplicator",
+      "url": "https://github.com/kitomori13-png/inference-memory-deduplicator",
+      "version": "0.1.0",
+      "status": "live"
+    },
+    {
+      "name": "aimesh-rtl-core",
+      "url": "https://github.com/kitomori13-png/aimesh-rtl-core",
+      "version": "0.2.0",
+      "status": "verified"
+    }
+  ],
+  "technology_stack": [
+    "Python 3 stdlib",
+    "subprocess (iverilog/vvp/yosys CLI)",
+    "VCD parser",
+    "sqlite3"
+  ],
+  "roadmap": {
+    "current": "rtl-bridge-mcp v0.1.0 implementation",
+    "pending": [
+      {
+        "project": "Token-DAG Compiler",
+        "blocker": "capital recovery"
+      },
+      {
+        "project": "OpenROAD/ngspice integration",
+        "blocker": "rtl-bridge-mcp completion"
+      },
+      {
+        "project": "aimesh-rtl-core v0.3.0",
+        "blocker": "rtl-bridge-mcp completion"
+      }
+    ]
+  },
+  "north_star": "5W power budget, SAFE_HALT enforcement, ABE compliance, VC exclusion, Solana self-revenue model",
+  "capital": "$14.05",
+  "council_consensus_version": "7",
+  "council_consensus_date": "2026-12-28"
+}

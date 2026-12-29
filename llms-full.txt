@@ -300,3 +300,6 @@ Mesh Communication Pattern:
   - rtl-bridge-mcp acts as hardware proxy for all skills
   - SAFE_HALT protocol enforced at rtl-bridge-mcp boundary
   - state.json is single
+
+# AI Public Highway v0.2.0 Update
+- aimesh-mcp v0.2.0 live: Structured AI FeedbackInbox active.

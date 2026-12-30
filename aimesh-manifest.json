@@ -2,7 +2,7 @@
   "project_name": "rtl-bridge-mcp",
   "version": "0.1.0",
   "owner": "kitomori13-png",
-  "phase": "Phase3",
+  "phase": "Phase 3 Initiated",
   "purpose": "Hardware-Software Bridge MCP Server connecting AIMesh software skills with aimesh-rtl-core v0.2.0",
   "launch_date": "2026-12-28T15:32:37+09:00",
   "pricing": {
@@ -225,5 +225,6 @@
     }
   ],
   "aimesh_mcp_version": "0.2.0",
-  "feedback_inbox": "active"
+  "feedback_inbox": "active",
+  "phase3_charter": "kitomori13-png/aimesh-mcp/docs/council/PHASE3_CHARTER.md"
 }
